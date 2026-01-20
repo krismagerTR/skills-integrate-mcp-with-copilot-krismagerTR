@@ -1,8 +1,31 @@
 document.addEventListener("DOMContentLoaded", () => {
   const activitiesList = document.getElementById("activities-list");
-  const activitySelect = document.getElementById("activity");
-  const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+
+  // Modal for email input
+  let modal = null;
+  function showEmailModal(activityName, onSubmit) {
+    if (modal) modal.remove();
+    modal = document.createElement("div");
+    modal.className = "modal";
+    modal.innerHTML = `
+      <div class="modal-content">
+        <span class="close-btn">&times;</span>
+        <h4>Register for ${activityName}</h4>
+        <input type="email" id="modal-email" placeholder="your-email@mergington.edu" required />
+        <button id="modal-submit">Register</button>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.querySelector(".close-btn").onclick = () => modal.remove();
+    modal.querySelector("#modal-submit").onclick = () => {
+      const email = modal.querySelector("#modal-email").value;
+      if (email) {
+        onSubmit(email);
+        modal.remove();
+      }
+    };
+  }
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -45,15 +68,34 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="participants-container">
             ${participantsHTML}
           </div>
+          <button class="register-btn" data-activity="${name}">Register Student</button>
         `;
 
         activitiesList.appendChild(activityCard);
+      });
 
-        // Add option to select dropdown
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        activitySelect.appendChild(option);
+      // Add event listeners to register buttons
+      document.querySelectorAll(".register-btn").forEach((button) => {
+        button.addEventListener("click", (e) => {
+          const activityName = e.target.getAttribute("data-activity");
+          showEmailModal(activityName, async (email) => {
+            // Call signup API
+            try {
+              const res = await fetch("/signup", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email, activity: activityName }),
+              });
+              const data = await res.json();
+              messageDiv.textContent = data.message || "Registration complete.";
+              messageDiv.classList.remove("hidden");
+              fetchActivities();
+            } catch (err) {
+              messageDiv.textContent = "Registration failed.";
+              messageDiv.classList.remove("hidden");
+            }
+          });
+        });
       });
 
       // Add event listeners to delete buttons
